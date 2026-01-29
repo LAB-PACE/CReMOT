@@ -195,3 +195,99 @@ Consequently, a dictionary size of 200 emerges as a robust default, effectively 
 
 *[Add similar structure for additional experimental results. Follow the same format: task description, then three comparison figures (F1, MA-F1, and entity-specific F1) with introduction and conclusion sections.]*
 
+Algorithm: CReMOT Continual Learning for NER
+
+Input: Dataset D, Total tasks T
+Output: Trained model M
+
+// ========== Initialization ==========
+Initialize model M
+Dynamic dictionary D_dict = ∅
+
+// ========== Main Training Loop ==========
+FOR t = 0 TO T-1:
+    
+    // Step 1: Model Architecture Update
+    IF t > 0:
+        M_old ← M
+        Extend classifier to accommodate new classes
+        Initialize new classifier weights
+    
+    // Step 2: Data Preparation
+    D_train ← D_t
+    IF t > 0:
+        D_train ← D_train ∪ D_dict
+    
+    // Step 3: Training Loop
+    IF t > 0:
+        Compute pseudo-label thresholds τ based on entropy distribution on D_train
+    
+    FOR epoch e = 1 TO max_epochs:
+        FOR each batch (X, Y) ∈ D_train:
+            // Forward pass
+            logits_t+1 ← M(X)
+            feat_t+1 ← G_f(X) in M
+            
+            IF t == 0:
+                L ← L_CE(logits_t+1, Y)
+            ELSE:
+                // Generate pseudo-labels
+                logits_t ← M_old(X)
+                // For background tokens, use old model predictions with confidence above τ
+                Y_pseudo ← GeneratePseudoLabels(Y, logits_t, τ)
+                
+                // Mask valid tokens
+                mask ← Y_pseudo(y ≠ pad)
+                
+                // Extract features
+                feat_t ← G_f[mask] in M_old
+                feat_t+1 ← G_f[mask] in M
+                
+                // Compute costs
+                C_fea ← Distance(feat_t, feat_t+1)
+                C_cls ← Divergence(logits_t[mask], logits_t+1[mask])
+                C ← α · C_fea + β · C_cls
+                
+                // Label matching constraint
+                // M_match is a matrix allowing pairing only between tokens with same old-class labels
+                Compute mask M_match for label alignment
+                C_masked ← C ⊙ M_match + ∞ · (1 − M_match)
+                
+                // Optimal Transport
+                γ* ← OT(C_masked)
+                L_OT ← ComputeOTLoss(γ*, C)
+                
+                // Loss components
+                L_CE ← L_CE(logits_t+1, Y_pseudo)
+                L_distill ← λ_distill · Divergence(logits_t+1, logits_t)
+                L ← L_CE + L_distill + λ_OT · L_OT
+            
+            Update M via ∇L
+        
+        Evaluate on validation set
+    
+    // Step 4: Dynamic Dictionary Update
+    IF t < T-1:
+        // Compute sample allocation
+        IF t == 0:
+            n_new ← total_memory
+        ELSE:
+            n_history ← total_memory · (|C_old| / |C_total|)
+            n_new ← total_memory · (|C_new| / |C_total|)
+        
+        // Select samples
+        S_new ← SelectRepresentativeSamples(D_t, n_new)
+        
+        IF t == 0:
+            D_dict ← S_new
+            Initialize importance scores I[s] ← 1.0
+        ELSE:
+            S_history ← SelectTopSamples(D_dict, n_history, I)
+            D_dict ← S_history ∪ S_new (limit |D_dict| ≤ total_memory)
+        
+        // Update importance scores
+        FOR each sample s ∈ D_dict:
+            I[s] ← L_CE(M(s), Y[s]) + H(M(s))
+
+Output evaluation results
+
