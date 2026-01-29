@@ -191,10 +191,11 @@ Consequently, a dictionary size of 200 emerges as a robust default, effectively 
 
 ---
 
-## [Dataset Name] ([Configuration])
+## Algorithm
 
-*[Add similar structure for additional experimental results. Follow the same format: task description, then three comparison figures (F1, MA-F1, and entity-specific F1) with introduction and conclusion sections.]*
+The following pseudo-code describes the CReMOT algorithm for continual learning in NER:
 
+```pseudocode
 Algorithm: CReMOT Continual Learning for NER
 
 Input: Dataset D, Total tasks T
@@ -290,4 +291,5 @@ FOR t = 0 TO T-1:
             I[s] ← L_CE(M(s), Y[s]) + H(M(s))
 
 Output evaluation results
+```
 
